@@ -34,6 +34,11 @@ jobs:
           npm i @capacitor/core @capacitor/cli @capacitor/android
           npx cap init Agape com.agape.devocional --web-dir=www
           npx cap add android
+          if [ -f icone.png ]; then
+            mkdir assets && cp icone.png assets/icon-only.png && cp icone.png assets/icon-foreground.png
+            npm i -D @capacitor/assets
+            npx capacitor-assets generate --android --iconBackgroundColor '#514438' --iconBackgroundColorDark '#29251F'
+          fi
           npx cap sync android
       - name: Compilar APK
         run: |
