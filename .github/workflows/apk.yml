@@ -1,0 +1,45 @@
+name: Gerar APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Preparar app com a Biblia embutida
+        run: |
+          mkdir www && cp index.html www/index.html
+          curl -fL -o alm.xml https://github.com/damarals/biblias/releases/latest/download/ALM1911.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, json
+          ids = "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split()
+          out = {}
+          for b in ET.parse('alm.xml').getroot().iter('BIBLEBOOK'):
+              out[ids[int(b.get('bnumber')) - 1]] = [[[int(v.get('vnumber')), ''.join(v.itertext()).strip()] for v in c.iter('VERS')] for c in b.iter('CHAPTER')]
+          assert len(out) == 66, len(out)
+          json.dump(out, open('www/biblia.json', 'w'), ensure_ascii=False)
+          PY
+          npm init -y
+          npm i @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init Agape com.agape.devocional --web-dir=www
+          npx cap add android
+          npx cap sync android
+      - name: Compilar APK
+        run: |
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Agape.apk
+      - name: Publicar para download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "v${{ github.run_number }}" Agape.apk --title "AGAPE v${{ github.run_number }}" --notes "Baixe o Agape.apk abaixo."
