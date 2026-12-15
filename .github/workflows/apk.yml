@@ -34,12 +34,26 @@ jobs:
           npm i @capacitor/core @capacitor/cli @capacitor/android
           npx cap init Agape com.agape.devocional --web-dir=www
           npx cap add android
-          if [ -f icone.png ]; then
-            mkdir assets && cp icone.png assets/icon-only.png && cp icone.png assets/icon-foreground.png
-            npm i -D @capacitor/assets
-            npx capacitor-assets generate --android --iconBackgroundColor '#514438' --iconBackgroundColorDark '#29251F'
-          fi
           npx cap sync android
+      - name: Aplicar icone
+        run: |
+          if [ -f icone.png ]; then
+            python3 -m pip install pillow
+            python3 - <<'PY'
+          import os
+          from PIL import Image
+          src = Image.open('icone.png').convert('RGBA')
+          sizes = {'mdpi': (48, 108), 'hdpi': (72, 162), 'xhdpi': (96, 216), 'xxhdpi': (144, 324), 'xxxhdpi': (192, 432)}
+          for k, (a, f) in sizes.items():
+              d = 'android/app/src/main/res/mipmap-' + k
+              if not os.path.isdir(d):
+                  continue
+              src.resize((a, a), Image.LANCZOS).save(d + '/ic_launcher.png')
+              src.resize((a, a), Image.LANCZOS).save(d + '/ic_launcher_round.png')
+              src.resize((f, f), Image.LANCZOS).save(d + '/ic_launcher_foreground.png')
+          open('android/app/src/main/res/values/ic_launcher_background.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#514438</color></resources>')
+          PY
+          fi
       - name: Compilar APK
         run: |
           cd android && chmod +x gradlew && ./gradlew assembleDebug
